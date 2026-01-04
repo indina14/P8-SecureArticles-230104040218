@@ -1,0 +1,902 @@
+openapi: 3.1.0
+info:
+  title: Secure Articles API
+  version: 1.0.0
+  description: |
+    RESTful CRUD API for Articles with JWT Authentication & RBAC.
+    
+    ## Authentication
+    This API uses JWT Bearer tokens for authentication.
+    
+    ### How to authenticate:
+    1. Register a new user via POST /api/auth/register
+    2. Login via POST /api/auth/login to get access token
+    3. Use the access token in Authorization header: `Bearer <token>`
+    
+    ### Roles:
+    - **user**: Can create and manage own articles
+    - **admin**: Can manage all articles and delete any article
+    
+  contact:
+    name: API Support
+    email: support@example.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:3000
+    description: Development server
+  - url: https://api.example.com
+    description: Production server
+
+tags:
+  - name: System
+    description: Health check and metrics endpoints
+  - name: Auth
+    description: Authentication and authorization endpoints
+  - name: Articles
+    description: Articles CRUD operations with RBAC
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT access token obtained from /api/auth/login endpoint.
+        
+        Example: `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...`
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "507f1f77bcf86cd799439011"
+          description: User unique identifier
+        username:
+          type: string
+          example: "johndoe"
+          minLength: 3
+          maxLength: 50
+        email:
+          type: string
+          format: email
+          example: "john@example.com"
+        role:
+          type: string
+          enum: [user, admin]
+          example: "user"
+          description: User role for authorization
+        createdAt:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+
+    Article:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "507f1f77bcf86cd799439011"
+          description: Article unique identifier
+        title:
+          type: string
+          example: "Introduction to REST API"
+          minLength: 3
+          maxLength: 200
+        slug:
+          type: string
+          example: "introduction-to-rest-api"
+          description: URL-friendly version of title
+        content:
+          type: string
+          example: "This is a comprehensive guide to REST API design..."
+          minLength: 10
+        tags:
+          type: array
+          items:
+            type: string
+          example: ["api", "rest", "tutorial"]
+          description: Array of tags for categorization
+        status:
+          type: string
+          enum: [draft, published]
+          example: "published"
+          description: Publication status
+        author:
+          type: object
+          properties:
+            id:
+              type: string
+              example: "507f1f77bcf86cd799439011"
+            username:
+              type: string
+              example: "johndoe"
+            email:
+              type: string
+              example: "john@example.com"
+          description: Author information (populated from User)
+        createdAt:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+
+    ArticleInput:
+      type: object
+      required:
+        - title
+        - content
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+          example: "Getting Started with Node.js"
+        content:
+          type: string
+          minLength: 10
+          example: "Node.js is a powerful JavaScript runtime built on Chrome's V8 engine..."
+        tags:
+          type: array
+          items:
+            type: string
+          example: ["nodejs", "javascript", "tutorial"]
+        status:
+          type: string
+          enum: [draft, published]
+          default: draft
+          example: "draft"
+
+    ArticleUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+          example: "Updated: Getting Started with Node.js"
+        content:
+          type: string
+          minLength: 10
+          example: "Updated content about Node.js..."
+        tags:
+          type: array
+          items:
+            type: string
+          example: ["nodejs", "javascript", "backend"]
+        status:
+          type: string
+          enum: [draft, published]
+          example: "published"
+
+    RegisterInput:
+      type: object
+      required:
+        - username
+        - email
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          example: "johndoe"
+        email:
+          type: string
+          format: email
+          example: "john@example.com"
+        password:
+          type: string
+          minLength: 6
+          example: "SecurePass123"
+          description: Must be at least 6 characters
+        role:
+          type: string
+          enum: [user, admin]
+          default: user
+          example: "user"
+
+    LoginInput:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: "john@example.com"
+        password:
+          type: string
+          example: "SecurePass123"
+
+    RefreshTokenInput:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          description: Refresh token obtained from login
+
+    AuthResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Login successful"
+        data:
+          type: object
+          properties:
+            user:
+              $ref: '#/components/schemas/User'
+            accessToken:
+              type: string
+              example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2NzgiLCJlbWFpbCI6ImpvaG5AZXhhbXBsZS5jb20iLCJyb2xlIjoidXNlciIsImlhdCI6MTYxNjIzOTAyMiwiZXhwIjoxNjE2MjQwODIyfQ.abc123..."
+              description: JWT access token (expires in 15 minutes)
+            refreshToken:
+              type: string
+              example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2NzgiLCJlbWFpbCI6ImpvaG5AZXhhbXBsZS5jb20iLCJyb2xlIjoidXNlciIsImlhdCI6MTYxNjIzOTAyMiwiZXhwIjoxNjE2ODQzODIyfQ.def456..."
+              description: Refresh token (expires in 7 days)
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Operation successful"
+        data:
+          type: object
+          description: Response data (varies by endpoint)
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "Error message describing what went wrong"
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                example: "email"
+              message:
+                type: string
+                example: "Email is required"
+
+    ValidationError:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "Validation failed"
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                example: "title"
+              message:
+                type: string
+                example: "Title must be at least 3 characters"
+
+    PaginationInfo:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+          description: Current page number
+        limit:
+          type: integer
+          example: 10
+          description: Items per page
+        total:
+          type: integer
+          example: 45
+          description: Total number of items
+        totalPages:
+          type: integer
+          example: 5
+          description: Total number of pages
+
+    ArticleListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            results:
+              type: array
+              items:
+                $ref: '#/components/schemas/Article'
+            pagination:
+              $ref: '#/components/schemas/PaginationInfo'
+
+    HealthResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            status:
+              type: string
+              example: "OK"
+            timestamp:
+              type: string
+              format: date-time
+              example: "2024-01-15T10:30:00Z"
+            uptime:
+              type: number
+              example: 12345.67
+              description: Server uptime in seconds
+            environment:
+              type: string
+              example: "development"
+
+paths:
+  /health:
+    get:
+      tags:
+        - System
+      summary: Health check
+      description: Returns the health status of the API server
+      operationId: getHealth
+      responses:
+        '200':
+          description: API is healthy and running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Register new user
+      description: |
+        Create a new user account.
+        
+        Default role is 'user'. To create an admin, set role to 'admin'.
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+            examples:
+              user:
+                summary: Register as regular user
+                value:
+                  username: "johndoe"
+                  email: "john@example.com"
+                  password: "SecurePass123"
+                  role: "user"
+              admin:
+                summary: Register as admin
+                value:
+                  username: "adminuser"
+                  email: "admin@example.com"
+                  password: "AdminPass123"
+                  role: "admin"
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/User'
+        '409':
+          description: Email or username already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "Email already registered"
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+
+  /api/auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Login user
+      description: |
+        Authenticate user and return access token & refresh token.
+        
+        - Access token expires in 15 minutes
+        - Refresh token expires in 7 days
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+            example:
+              email: "john@example.com"
+              password: "SecurePass123"
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "Invalid credentials"
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+
+  /api/auth/refresh:
+    post:
+      tags:
+        - Auth
+      summary: Refresh access token
+      description: |
+        Get a new access token using a valid refresh token.
+        
+        Use this endpoint when your access token expires.
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenInput'
+      responses:
+        '200':
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Token refreshed successfully"
+                  data:
+                    type: object
+                    properties:
+                      accessToken:
+                        type: string
+                        example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        '401':
+          description: Invalid or expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "Invalid or expired refresh token"
+
+  /api/auth/logout:
+    post:
+      tags:
+        - Auth
+      summary: Logout user
+      description: |
+        Invalidate the refresh token to log out the user.
+        
+        Requires valid access token in Authorization header.
+      operationId: logout
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                  description: Optional refresh token to invalidate
+      responses:
+        '200':
+          description: Logged out successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+              example:
+                success: true
+                message: "Logged out successfully"
+        '401':
+          description: Unauthorized - Invalid or missing access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/me:
+    get:
+      tags:
+        - Auth
+      summary: Get current user profile
+      description: |
+        Retrieve authenticated user's profile information.
+        
+        Requires valid access token.
+      operationId: getProfile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/User'
+        '401':
+          description: Unauthorized - Invalid or missing access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/articles:
+    get:
+      tags:
+        - Articles
+      summary: Get all articles
+      description: |
+        Retrieve a paginated list of articles with optional filtering.
+        
+        **Access Rules:**
+        - Public: Can view published articles only
+        - Authenticated: Can view own drafts + all published articles
+        - Admin: Can view all articles (drafts & published)
+      operationId: getAllArticles
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          description: Page number for pagination
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+          description: Number of items per page
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, published]
+          description: Filter by publication status
+        - name: tag
+          in: query
+          schema:
+            type: string
+          description: Filter by tag
+          example: "nodejs"
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Search query (searches in title and content)
+          example: "REST API"
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [createdAt, updatedAt, title]
+            default: createdAt
+          description: Field to sort by
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+          description: Sort order (ascending or descending)
+      responses:
+        '200':
+          description: Articles retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticleListResponse'
+
+    post:
+      tags:
+        - Articles
+      summary: Create new article
+      description: |
+        Create a new article.
+        
+        **Authorization:**
+        - Requires authentication (user or admin role)
+        - Author is automatically set from JWT token
+      operationId: createArticle
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArticleInput'
+            examples:
+              draft:
+                summary: Create draft article
+                value:
+                  title: "Understanding Async/Await in JavaScript"
+                  content: "Async/await makes asynchronous code look and behave like synchronous code..."
+                  tags: ["javascript", "async", "programming"]
+                  status: "draft"
+              published:
+                summary: Create published article
+                value:
+                  title: "10 Tips for Better Code"
+                  content: "Here are 10 essential tips that will help you write cleaner code..."
+                  tags: ["coding", "best-practices"]
+                  status: "published"
+      responses:
+        '201':
+          description: Article created successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      message:
+                        example: "Article created successfully"
+                      data:
+                        $ref: '#/components/schemas/Article'
+        '401':
+          description: Unauthorized - Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+
+  /api/articles/{id}:
+    get:
+      tags:
+        - Articles
+      summary: Get article by ID
+      description: |
+        Retrieve a specific article by its ID.
+        
+        **Access Rules:**
+        - Published articles: Accessible to everyone
+        - Draft articles: Only accessible to author or admin
+      operationId: getArticleById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Article ID (MongoDB ObjectId)
+          example: "507f1f77bcf86cd799439011"
+      responses:
+        '200':
+          description: Article retrieved successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Article'
+        '404':
+          description: Article not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "Article not found"
+
+    put:
+      tags:
+        - Articles
+      summary: Update article
+      description: |
+        Update an existing article.
+        
+        **Authorization:**
+        - Article owner can update their own articles
+        - Admin can update any article
+      operationId: updateArticle
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Article ID
+          example: "507f1f77bcf86cd799439011"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArticleUpdate'
+            example:
+              title: "Updated: Understanding Async/Await"
+              content: "Updated content with more examples..."
+              tags: ["javascript", "async", "tutorial", "advanced"]
+              status: "published"
+      responses:
+        '200':
+          description: Article updated successfully
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      message:
+                        example: "Article updated successfully"
+                      data:
+                        $ref: '#/components/schemas/Article'
+        '401':
+          description: Unauthorized - Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Not the article owner or admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "You do not have permission to update this article"
+        '404':
+          description: Article not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+
+    delete:
+      tags:
+        - Articles
+      summary: Delete article
+      description: |
+        Delete an article permanently.
+        
+        **Authorization:**
+        - Only admin can delete articles
+      operationId: deleteArticle
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Article ID
+          example: "507f1f77bcf86cd799439011"
+      responses:
+        '204':
+          description: Article deleted successfully (no content)
+        '401':
+          description: Unauthorized - Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - Admin role required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: "Only administrators can delete articles"
+        '404':
+          description: Article not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
